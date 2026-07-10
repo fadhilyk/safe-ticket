@@ -59,28 +59,57 @@ require __DIR__.'/auth.php';
 
 // TODO: HAPUS setelah deploy + migration selesai
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\File;
 Route::get('/deploy/run', function () {
     $output = '';
+    $hasError = false;
+    try {
+        $dirs = [
+            storage_path('logs'),
+            storage_path('framework/cache'),
+            storage_path('framework/sessions'),
+            storage_path('framework/views'),
+            public_path('storage'),
+            public_path('storage/tickets'),
+        ];
+        foreach ($dirs as $dir) {
+            if (!File::exists($dir)) {
+                File::makeDirectory($dir, 0775, true);
+                $output .= "DIR: Created $dir\n";
+            }
+        }
+    } catch (\Throwable $e) {
+        $output .= 'DIR ERROR: ' . $e->getMessage() . "\n";
+        $hasError = true;
+    }
     try {
         Artisan::call('key:generate', ['--force' => true]);
         $output .= Artisan::output();
     } catch (\Throwable $e) {
         $output .= 'KEY ERROR: ' . $e->getMessage() . "\n";
+        $hasError = true;
     }
     try {
         Artisan::call('migrate', ['--force' => true]);
         $output .= Artisan::output();
     } catch (\Throwable $e) {
         $output .= 'MIGRATE ERROR: ' . $e->getMessage() . "\n";
+        $hasError = true;
     }
     try {
-        Artisan::call('storage:link');
+        Artisan::call('db:seed', ['--force' => true]);
         $output .= Artisan::output();
     } catch (\Throwable $e) {
-        $output .= 'STORAGE ERROR: ' . $e->getMessage() . "\n";
+        $output .= 'SEED ERROR: ' . $e->getMessage() . "\n";
+        $hasError = true;
     }
     $output .= "\nPHP: " . PHP_VERSION;
     $output .= "\nAPP_KEY: " . (env('APP_KEY') ? 'SET' : 'EMPTY');
-    $output .= "\nDB: " . env('DB_CONNECTION');
-    return '<pre>' . e($output) . '</pre><hr><p>HAPUS route ini setelah deploy!</p>';
+    $output .= "\nDB_CONNECTION: " . env('DB_CONNECTION');
+    $output .= "\nDB_DATABASE: " . env('DB_DATABASE');
+    $output .= "\nDB_HOST: " . env('DB_HOST');
+    $output .= "\nAPP_ENV: " . env('APP_ENV');
+    $output .= "\nAPP_DEBUG: " . (env('APP_DEBUG') ? 'true' : 'false');
+    $style = $hasError ? 'color:red' : 'color:green';
+    return '<pre style="' . $style . '">' . e($output) . '</pre><hr><p style="color:red;font-weight:bold">HAPUS route ini setelah deploy!</p>';
 });

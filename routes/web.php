@@ -56,3 +56,12 @@ Route::middleware(['auth', 'check.suspended', 'role:admin'])->prefix('admin')->n
 });
 
 require __DIR__.'/auth.php';
+
+// TODO: HAPUS setelah deploy + migration selesai
+use Illuminate\Support\Facades\Artisan;
+Route::get('/deploy/run', function () {
+    Artisan::call('key:generate', ['--force' => true]);
+    Artisan::call('migrate', ['--force' => true]);
+    Artisan::call('storage:link');
+    return '<pre>' . Artisan::output() . '</pre><hr><p>Selesai. HAPUS route ini sekarang!</p>';
+});

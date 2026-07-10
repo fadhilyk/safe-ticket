@@ -60,8 +60,27 @@ require __DIR__.'/auth.php';
 // TODO: HAPUS setelah deploy + migration selesai
 use Illuminate\Support\Facades\Artisan;
 Route::get('/deploy/run', function () {
-    Artisan::call('key:generate', ['--force' => true]);
-    Artisan::call('migrate', ['--force' => true]);
-    Artisan::call('storage:link');
-    return '<pre>' . Artisan::output() . '</pre><hr><p>Selesai. HAPUS route ini sekarang!</p>';
+    $output = '';
+    try {
+        Artisan::call('key:generate', ['--force' => true]);
+        $output .= Artisan::output();
+    } catch (\Throwable $e) {
+        $output .= 'KEY ERROR: ' . $e->getMessage() . "\n";
+    }
+    try {
+        Artisan::call('migrate', ['--force' => true]);
+        $output .= Artisan::output();
+    } catch (\Throwable $e) {
+        $output .= 'MIGRATE ERROR: ' . $e->getMessage() . "\n";
+    }
+    try {
+        Artisan::call('storage:link');
+        $output .= Artisan::output();
+    } catch (\Throwable $e) {
+        $output .= 'STORAGE ERROR: ' . $e->getMessage() . "\n";
+    }
+    $output .= "\nPHP: " . PHP_VERSION;
+    $output .= "\nAPP_KEY: " . (env('APP_KEY') ? 'SET' : 'EMPTY');
+    $output .= "\nDB: " . env('DB_CONNECTION');
+    return '<pre>' . e($output) . '</pre><hr><p>HAPUS route ini setelah deploy!</p>';
 });
